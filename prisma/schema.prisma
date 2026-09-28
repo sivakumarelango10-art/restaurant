@@ -1,0 +1,135 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      String   @default("STAFF") // "ADMIN" | "STAFF"
+  phone     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orders Order[]
+}
+
+model Customer {
+  id        String   @id @default(cuid())
+  name      String
+  phone     String
+  email     String?
+  address   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  orders Order[]
+}
+
+model DiningTable {
+  id          String   @id @default(cuid())
+  tableNumber String   @unique
+  capacity    Int      @default(4)
+  status      String   @default("AVAILABLE") // "AVAILABLE" | "OCCUPIED" | "RESERVED"
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  orders Order[]
+}
+
+model Category {
+  id          String     @id @default(cuid())
+  name        String     @unique
+  description String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  menuItems MenuItem[]
+}
+
+model MenuItem {
+  id          String     @id @default(cuid())
+  name        String
+  description String?
+  price       Float
+  categoryId  String
+  category    Category   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  isAvailable Boolean    @default(true)
+  image       String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  orderItems OrderItem[]
+}
+
+model Order {
+  id          String      @id @default(cuid())
+  orderNumber String      @unique
+  customerId  String?
+  customer    Customer?   @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  tableId     String?
+  table       DiningTable? @relation(fields: [tableId], references: [id], onDelete: SetNull)
+  userId      String?
+  user        User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  status      String      @default("PENDING") // "PENDING" | "PREPARING" | "SERVED" | "COMPLETED" | "CANCELLED"
+  subtotal    Float       @default(0.0)
+  taxRate     Float       @default(5.0)
+  taxAmount   Float       @default(0.0)
+  totalAmount Float       @default(0.0)
+  notes       String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  orderItems OrderItem[]
+  payments   Payment[]
+}
+
+model OrderItem {
+  id         String    @id @default(cuid())
+  orderId    String
+  order      Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItemId String?
+  menuItem   MenuItem? @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
+  itemName   String
+  quantity   Int       @default(1)
+  unitPrice  Float
+  totalPrice Float
+  notes      String?
+  createdAt  DateTime  @default(now())
+}
+
+model Payment {
+  id             String   @id @default(cuid())
+  paymentNumber  String   @unique
+  orderId        String
+  order          Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  amount         Float
+  method         String   @default("CASH") // "CASH" | "CARD" | "UPI"
+  status         String   @default("PAID") // "PAID" | "PENDING" | "REFUNDED"
+  transactionRef String?
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model RestaurantSetting {
+  id            String   @id @default("default-settings")
+  name          String   @default("The Grand Bistro")
+  tagline       String?  @default("Exquisite Dining & Bar")
+  address       String   @default("100 Culinary Avenue, Suite 400, Food City")
+  phone         String   @default("+91 98765 43210")
+  email         String   @default("contact@grandbistro.com")
+  logoUrl       String?
+  currency      String   @default("₹")
+  taxRate       Float    @default(5.0)
+  receiptFooter String?  @default("Thank you for dining with us! Please visit again.")
+  timeZone      String   @default("Asia/Kolkata")
+  updatedAt     DateTime @updatedAt
+}
