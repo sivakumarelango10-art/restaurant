@@ -4,10 +4,11 @@ import { getAuthenticatedUser } from '@/lib/auth';
 import { MenuItemSchema } from '@/lib/validations';
 
 interface RouteContext {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
-export async function GET(req: NextRequest, { params }: RouteContext) {
+export async function GET(req: NextRequest, context: RouteContext) {
+  const params = await context.params;
   try {
     const item = await prisma.menuItem.findUnique({
       where: { id: params.id },
@@ -27,7 +28,8 @@ export async function GET(req: NextRequest, { params }: RouteContext) {
   }
 }
 
-export async function PUT(req: NextRequest, { params }: RouteContext) {
+export async function PUT(req: NextRequest, context: RouteContext) {
+  const params = await context.params;
   try {
     const auth = await getAuthenticatedUser(req);
     if (!auth) {
@@ -41,7 +43,7 @@ export async function PUT(req: NextRequest, { params }: RouteContext) {
     const validated = MenuItemSchema.safeParse(body);
     if (!validated.success) {
       return NextResponse.json(
-        { success: false, error: validated.error.errors[0].message },
+        { success: false, error: validated.error.issues[0].message },
         { status: 400 }
       );
     }
@@ -72,7 +74,8 @@ export async function PUT(req: NextRequest, { params }: RouteContext) {
   }
 }
 
-export async function DELETE(req: NextRequest, { params }: RouteContext) {
+export async function DELETE(req: NextRequest, context: RouteContext) {
+  const params = await context.params;
   try {
     const auth = await getAuthenticatedUser(req);
     if (!auth) {

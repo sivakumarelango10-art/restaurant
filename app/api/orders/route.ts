@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
     const validated = OrderCreateSchema.safeParse(body);
     if (!validated.success) {
       return NextResponse.json(
-        { success: false, error: validated.error.errors[0].message },
+        { success: false, error: validated.error.issues[0].message },
         { status: 400 }
       );
     }
