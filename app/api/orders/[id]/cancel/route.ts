@@ -3,10 +3,11 @@ import prisma from '@/lib/prisma';
 import { getAuthenticatedUser } from '@/lib/auth';
 
 interface RouteContext {
-  params: { id: string };
+  params: Promise<{ id: string }>;
 }
 
-export async function POST(req: NextRequest, { params }: RouteContext) {
+export async function POST(req: NextRequest, context: RouteContext) {
+  const params = await context.params;
   try {
     const auth = await getAuthenticatedUser(req);
     if (!auth) {
