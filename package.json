@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && next build",
+    "build": "prisma generate --schema=prisma/schema.postgresql.prisma && next build",
     "start": "next start",
     "lint": "tsc --noEmit",
     "postinstall": "prisma generate",
@@ -13,7 +13,10 @@
     "seed": "node scripts/seed.js",
     "db:mysql": "node scripts/switch-to-mysql.js",
     "db:sqlite": "node scripts/switch-to-sqlite.js",
-    "test": "node scripts/run-tests.js"
+    "test": "node scripts/run-tests.js",
+    "prisma:generate:postgres": "prisma generate --schema=prisma/schema.postgresql.prisma",
+    "prisma:push:postgres": "prisma db push --schema=prisma/schema.postgresql.prisma",
+    "seed:admin": "npm run prisma:generate:postgres && node scripts/seed-production-admin.js"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",
