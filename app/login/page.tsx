@@ -34,10 +34,11 @@ export default function LoginPage() {
       }
 
       success(`Welcome back, ${data.user.name}!`);
-      login(data.token, data.user);
-    } catch {
-      setErrorMessage('Network error occurred. Please try again.');
-      toastError('Connection error');
+      await login();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Network error occurred. Please try again.';
+      setErrorMessage(message);
+      toastError(message);
     } finally {
       setIsSubmitting(false);
     }
