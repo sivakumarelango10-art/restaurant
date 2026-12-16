@@ -154,16 +154,24 @@ npm start
 
 ## 🌐 Deploying to Production (Vercel & PostgreSQL)
 
-1. Provision a PostgreSQL database on **Neon**, **Supabase**, or **Vercel Postgres**.
-2. In `prisma/schema.prisma`, update the datasource provider:
+1. Provision a PostgreSQL database on **Neon**, **Supabase**, or another managed provider.
+2. Change the datasource in `prisma/schema.prisma` to PostgreSQL:
    ```prisma
    datasource db {
      provider = "postgresql"
      url      = env("DATABASE_URL")
    }
    ```
-3. Set your production environment variables in Vercel:
-   - `DATABASE_URL`: `postgresql://user:password@host:5432/dbname?sslmode=require`
-   - `JWT_SECRET`: A unique random value of at least 32 characters (never use a placeholder or commit the production secret). Set it in Vercel for Production, Preview, and Development as applicable.\n   - `SESSION_COOKIE_NAME`: `rms_session` (must be consistent across deployments).\n5. Before deploying, run `npx prisma db push` against the intended production database from a secure environment, or add and apply Prisma migrations. Ensure the production database contains the application tables and user records.\n6. Redeploy after changing environment variables.
-   - `SESSION_COOKIE_NAME`: `rms_session`
-4. Deploy the repository to Vercel.
+3. Set these environment variables in Vercel:
+   - `DATABASE_URL`: your provider's PostgreSQL connection string.
+   - `JWT_SECRET`: a unique random value of at least 32 characters. Generate one with `openssl rand -base64 48`. Never use the example placeholder or commit the real secret.
+   - `SESSION_COOKIE_NAME`: `rms_session`.
+4. Apply the Prisma schema to the **same production database** using a secure deployment environment:
+   ```bash
+   npx prisma db push
+   ```
+5. Create a real application user in the production database. The local demo credentials are not automatically provisioned in production. Do not expose the demo seed passwords on a public deployment.
+6. Redeploy after setting the Vercel environment variables. Set the variables for every environment (Production/Preview/Development) that you intend to use.
+7. Open the deployed login page and verify both `POST /api/auth/login` and `GET /api/auth/me` in the browser Network panel. If either returns 500, inspect the Vercel Function Logs for the server-side error.
+
+**Database note:** This repository's checked-in Prisma schema currently uses SQLite for local development. Merely setting a PostgreSQL `DATABASE_URL` is not enough; the Prisma datasource provider must also be switched to `postgresql` and the schema applied to that database.
