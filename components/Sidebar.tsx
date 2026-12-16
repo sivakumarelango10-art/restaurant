@@ -61,7 +61,6 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       <aside
         id="primary-navigation"
         aria-label="Primary navigation"
-        aria-hidden={!isOpen && typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches}
         className={`fixed top-0 bottom-0 left-0 z-50 w-[min(16rem,calc(100vw-2rem))] bg-charcoal-900 text-slate-100 flex flex-col border-r border-charcoal-800 transition-transform duration-300 ease-in-out lg:translate-x-0 ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
