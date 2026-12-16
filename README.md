@@ -154,24 +154,35 @@ npm start
 
 ## 🌐 Deploying to Production (Vercel & PostgreSQL)
 
-1. Provision a PostgreSQL database on **Neon**, **Supabase**, or another managed provider.
-2. Change the datasource in `prisma/schema.prisma` to PostgreSQL:
-   ```prisma
-   datasource db {
-     provider = "postgresql"
-     url      = env("DATABASE_URL")
-   }
-   ```
-3. Set these environment variables in Vercel:
-   - `DATABASE_URL`: your provider's PostgreSQL connection string.
-   - `JWT_SECRET`: a unique random value of at least 32 characters. Generate one with `openssl rand -base64 48`. Never use the example placeholder or commit the real secret.
-   - `SESSION_COOKIE_NAME`: `rms_session`.
-4. Apply the Prisma schema to the **same production database** using a secure deployment environment:
-   ```bash
-   npx prisma db push
-   ```
-5. Create a real application user in the production database. The local demo credentials are not automatically provisioned in production. Do not expose the demo seed passwords on a public deployment.
-6. Redeploy after setting the Vercel environment variables. Set the variables for every environment (Production/Preview/Development) that you intend to use.
-7. Open the deployed login page and verify both `POST /api/auth/login` and `GET /api/auth/me` in the browser Network panel. If either returns 500, inspect the Vercel Function Logs for the server-side error.
+**Important:** SQLite is for local development only. Vercel serverless functions do not have a durable local database file. Production must use a managed PostgreSQL database.
 
-**Database note:** This repository's checked-in Prisma schema currently uses SQLite for local development. Merely setting a PostgreSQL `DATABASE_URL` is not enough; the Prisma datasource provider must also be switched to `postgresql` and the schema applied to that database.
+1. Create a PostgreSQL database with a managed provider such as Supabase or Neon.
+2. In Vercel Project Settings → Environment Variables, set:
+   - `DATABASE_URL`: the provider's PostgreSQL connection string (use the provider-recommended pooled connection string for serverless runtime).
+   - `JWT_SECRET`: a unique random value of at least 32 characters. Generate it with `openssl rand -base64 48`. Never use the example placeholder or commit the real secret.
+   - `SESSION_COOKIE_NAME`: `rms_session`.
+   Apply these variables to Production and Preview.
+3. Apply the PostgreSQL schema from a secure terminal with the production connection string in your environment:
+   ```bash
+   npm run prisma:push:postgres
+   ```
+   This command uses `prisma/schema.postgresql.prisma`. Do not run the SQLite `prisma:push` script against production.
+4. Create the first administrator using your own credentials:
+   ```bash
+   ADMIN_EMAIL="admin@yourrestaurant.com" ADMIN_NAME="Restaurant Admin" ADMIN_PASSWORD="use-a-long-unique-password" npm run seed:admin
+   ```
+   Run this only from a trusted environment where `DATABASE_URL` points to the production PostgreSQL database. Do not use the public demo credentials.
+5. Redeploy the Vercel project after updating the environment variables. The production build now generates Prisma Client from the PostgreSQL schema.
+6. Verify `POST /api/auth/login` and `GET /api/auth/me` in the browser Network panel. If either returns 500, inspect Vercel Function Logs.
+
+### Local SQLite development
+
+The default `prisma/schema.prisma` and `.env.example` remain SQLite for local development:
+```bash
+npx prisma generate
+npx prisma db push
+npm run seed
+npm run dev
+``
+
+The Vercel build uses `prisma/schema.postgresql.prisma`. The production `DATABASE_URL` must therefore be PostgreSQL; a `file:./dev.db` URL is not valid for the production build/runtime.
