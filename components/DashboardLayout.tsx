@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Sidebar from '@/components/Sidebar';
 import TopNavbar from '@/components/TopNavbar';
 import { useAuth } from '@/context/AuthContext';
@@ -14,6 +14,21 @@ export default function DashboardLayout({ children, pageTitle }: DashboardLayout
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { loading } = useAuth();
 
+  // Keep the drawer state in sync with route and breakpoint changes.
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [pageTitle]);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(min-width: 1024px)');
+    const closeOnDesktop = (event: MediaQueryListEvent) => {
+      if (event.matches) setSidebarOpen(false);
+    };
+
+    mediaQuery.addEventListener('change', closeOnDesktop);
+    return () => mediaQuery.removeEventListener('change', closeOnDesktop);
+  }, []);
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
@@ -26,7 +41,7 @@ export default function DashboardLayout({ children, pageTitle }: DashboardLayout
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex">
+    <div className="min-h-screen min-h-[100dvh] bg-slate-50 flex">
       {/* Sidebar navigation */}
       <Sidebar isOpen={sidebarOpen} onClose={() => setSidebarOpen(false)} />
 
@@ -36,7 +51,7 @@ export default function DashboardLayout({ children, pageTitle }: DashboardLayout
           pageTitle={pageTitle}
           onToggleSidebar={() => setSidebarOpen(!sidebarOpen)}
         />
-        <main className="flex-1 p-4 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 min-w-0 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] lg:p-8 max-w-7xl w-full mx-auto">
           {children}
         </main>
       </div>
