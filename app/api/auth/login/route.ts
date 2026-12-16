@@ -3,23 +3,34 @@ import prisma from '@/lib/prisma';
 import { comparePassword, signToken, SESSION_COOKIE_NAME } from '@/lib/auth';
 import { LoginSchema } from '@/lib/validations';
 
+export const runtime = 'nodejs';
+
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const validated = LoginSchema.safeParse(body);
-
-    if (!validated.success) {
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
       return NextResponse.json(
-        { success: false, error: validated.error.issues[0].message },
+        { success: false, error: 'Request body must be valid JSON' },
         { status: 400 }
       );
     }
 
-    const { email, password } = validated.data;
+    const validated = LoginSchema.safeParse(body);
+    if (!validated.success) {
+      return NextResponse.json(
+        { success: false, error: validated.error.issues[0]?.message || 'Invalid login details' },
+        { status: 400 }
+      );
+    }
 
-    const user = await prisma.user.findUnique({
-      where: { email: email.toLowerCase().trim() },
-    });
+    const email = validated.data.email.trim().toLowerCase();
+    const password = validated.data.password;
+
+    // Keep database failures separate from invalid credentials so production
+    // logs identify infrastructure/configuration problems without exposing them.
+    const user = await prisma.user.findUnique({ where: { email } });
 
     if (!user || !user.isActive) {
       return NextResponse.json(
@@ -51,10 +62,8 @@ export async function POST(req: Request) {
         email: user.email,
         role: user.role,
       },
-      token,
     });
 
-    // Set secure HTTP-only cookie
     response.cookies.set({
       name: SESSION_COOKIE_NAME,
       value: token,
@@ -62,14 +71,17 @@ export async function POST(req: Request) {
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
       path: '/',
-      maxAge: 60 * 60 * 24 * 7, // 7 days
+      maxAge: 60 * 60 * 24 * 7,
     });
 
     return response;
   } catch (error) {
-    console.error('Login error:', error);
+    console.error('Login request failed:', error);
     return NextResponse.json(
-      { success: false, error: 'Internal server error' },
+      {
+        success: false,
+        error: 'Unable to sign in because the server could not complete the request. Check the deployment logs or contact the administrator.',
+      },
       { status: 500 }
     );
   }

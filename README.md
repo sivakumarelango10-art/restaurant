@@ -97,7 +97,7 @@ cp .env.example .env
 Your `.env` file defaults to local SQLite development:
 ```env
 DATABASE_URL="file:./dev.db"
-JWT_SECRET="your-super-secret-random-jwt-signing-key-here-min-32-chars"
+JWT_SECRET="replace-with-a-unique-random-secret-at-least-32-characters"
 SESSION_COOKIE_NAME="rms_session"
 NODE_ENV="development"
 PORT=3000
@@ -164,6 +164,6 @@ npm start
    ```
 3. Set your production environment variables in Vercel:
    - `DATABASE_URL`: `postgresql://user:password@host:5432/dbname?sslmode=require`
-   - `JWT_SECRET`: Random 32+ character string
+   - `JWT_SECRET`: A unique random value of at least 32 characters (never use a placeholder or commit the production secret). Set it in Vercel for Production, Preview, and Development as applicable.\n   - `SESSION_COOKIE_NAME`: `rms_session` (must be consistent across deployments).\n5. Before deploying, run `npx prisma db push` against the intended production database from a secure environment, or add and apply Prisma migrations. Ensure the production database contains the application tables and user records.\n6. Redeploy after changing environment variables.
    - `SESSION_COOKIE_NAME`: `rms_session`
 4. Deploy the repository to Vercel.

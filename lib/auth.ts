@@ -9,7 +9,14 @@ export interface AuthUser {
   role: 'ADMIN' | 'STAFF';
 }
 
-const JWT_SECRET = process.env.JWT_SECRET || 'fallback-secret-rms-change-in-prod-2026';
+function getJwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (!secret || secret.length < 32) {
+    throw new Error('JWT_SECRET must be configured with at least 32 characters');
+  }
+  return secret;
+}
+
 export const SESSION_COOKIE_NAME = process.env.SESSION_COOKIE_NAME || 'rms_session';
 
 export async function hashPassword(password: string): Promise<string> {
@@ -29,14 +36,23 @@ export function signToken(user: AuthUser): string {
       email: user.email,
       role: user.role,
     },
-    JWT_SECRET,
+    getJwtSecret(),
     { expiresIn: '7d' }
   );
 }
 
 export function verifyToken(token: string): AuthUser | null {
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as AuthUser;
+    const decoded = jwt.verify(token, getJwtSecret()) as AuthUser;
+    if (
+      !decoded ||
+      typeof decoded.id !== 'string' ||
+      typeof decoded.name !== 'string' ||
+      typeof decoded.email !== 'string' ||
+      (decoded.role !== 'ADMIN' && decoded.role !== 'STAFF')
+    ) {
+      return null;
+    }
     return decoded;
   } catch {
     return null;
@@ -44,20 +60,17 @@ export function verifyToken(token: string): AuthUser | null {
 }
 
 export function getAuthTokenFromRequest(req: Request | NextRequest): string | null {
-  // Check Authorization header
   const authHeader = req.headers.get('authorization');
-  if (authHeader && authHeader.startsWith('Bearer ')) {
+  if (authHeader?.startsWith('Bearer ')) {
     return authHeader.substring(7).trim();
   }
 
-  // Check Cookie header
   const cookieHeader = req.headers.get('cookie');
-  if (cookieHeader) {
-    const cookies = cookieHeader.split(';').map((c) => c.trim());
-    for (const cookie of cookies) {
-      if (cookie.startsWith(`${SESSION_COOKIE_NAME}=`)) {
-        return cookie.substring(SESSION_COOKIE_NAME.length + 1);
-      }
+  if (!cookieHeader) return null;
+
+  for (const cookie of cookieHeader.split(';').map((value) => value.trim())) {
+    if (cookie.startsWith(`${SESSION_COOKIE_NAME}=`)) {
+      return cookie.substring(SESSION_COOKIE_NAME.length + 1);
     }
   }
 
@@ -71,13 +84,9 @@ export async function getAuthenticatedUser(req: Request | NextRequest): Promise<
 }
 
 export function requireAuth(user: AuthUser | null): asserts user is AuthUser {
-  if (!user) {
-    throw new Error('UNAUTHORIZED');
-  }
+  if (!user) throw new Error('UNAUTHORIZED');
 }
 
 export function requireAdmin(user: AuthUser | null): asserts user is AuthUser {
-  if (!user || user.role !== 'ADMIN') {
-    throw new Error('FORBIDDEN');
-  }
+  if (!user || user.role !== 'ADMIN') throw new Error('FORBIDDEN');
 }

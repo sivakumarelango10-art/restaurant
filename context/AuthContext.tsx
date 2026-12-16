@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 
 export interface User {
@@ -14,7 +14,7 @@ export interface User {
 interface AuthContextType {
   user: User | null;
   loading: boolean;
-  login: (token: string, user: User) => void;
+  login: () => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -27,53 +27,65 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
 
-  const refreshUser = async () => {
+  const refreshUser = useCallback(async () => {
     try {
-      const res = await fetch('/api/auth/me');
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && data.user) {
-          setUser(data.user);
-          return;
-        }
+      const res = await fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' });
+      if (!res.ok) {
+        setUser(null);
+        return null;
       }
+
+      const data = await res.json();
+      if (data.success && data.user) {
+        setUser(data.user);
+        return data.user as User;
+      }
+
       setUser(null);
+      return null;
     } catch {
       setUser(null);
+      return null;
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    refreshUser();
   }, []);
 
   useEffect(() => {
-    if (!loading) {
-      const isAuthPage = pathname === '/login';
-      if (!user && !isAuthPage) {
-        router.push('/login');
-      } else if (user && isAuthPage) {
-        router.push('/dashboard');
-      }
+    void refreshUser();
+  }, [refreshUser]);
+
+  useEffect(() => {
+    if (loading) return;
+
+    const isAuthPage = pathname === '/login';
+    if (!user && !isAuthPage) {
+      router.replace('/login');
+    } else if (user && isAuthPage) {
+      router.replace('/dashboard');
     }
   }, [user, loading, pathname, router]);
 
-  const login = (token: string, loggedUser: User) => {
-    setUser(loggedUser);
-    router.push('/dashboard');
-  };
+  const login = useCallback(async () => {
+    const authenticatedUser = await refreshUser();
+    if (!authenticatedUser) {
+      throw new Error('The session cookie was not accepted. Please try signing in again.');
+    }
+    router.replace('/dashboard');
+  }, [refreshUser, router]);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     try {
-      await fetch('/api/auth/logout', { method: 'POST' });
-    } catch (e) {
-      console.error('Logout error:', e);
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'same-origin',
+      });
+    } catch (error) {
+      console.error('Logout error:', error);
     }
     setUser(null);
-    router.push('/login');
-  };
+    router.replace('/login');
+  }, [router]);
 
   return (
     <AuthContext.Provider value={{ user, loading, login, logout, refreshUser }}>
