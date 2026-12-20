@@ -1,0 +1,29 @@
+name: Restaurant CI
+
+on:
+  push:
+    branches: [main, "feature/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: file:./ci.db
+      JWT_SECRET: ci-only-dummy-jwt-secret-not-for-production-000000
+      SESSION_COOKIE_NAME: rms_session
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci
+      - run: npx prisma db push
+      - run: npm run seed
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
